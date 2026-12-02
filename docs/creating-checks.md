@@ -2,10 +2,16 @@
 
 ## Contrato
 
-Todo check hereda de `BaseCheck` e implementa `execute`:
+Todo check hereda de `BaseCheck` e implementa `execute`.
+Para este ejemplo de extensión, agregar primero la operación fija
+`"linux.swap": "cat /proc/swaps"` al diccionario auditado de `commands.py`, con
+sus pruebas. No está habilitada por defecto: intentar ejecutarla sin ampliar
+el catálogo se rechaza.
+
 
 ```python
 from infraaudit.checks.base import BaseCheck, CheckContext
+from infraaudit.commands import AuditCommand
 from infraaudit.models import CheckCategory, Finding, Severity
 
 class SwapCheck(BaseCheck):
@@ -17,7 +23,7 @@ class SwapCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.ssh.run("cat /proc/swaps")
+        result = ctx.command(AuditCommand("linux.swap"))
         lines = [ln for ln in result.stdout.splitlines()[1:] if ln.strip()]
         if not lines:
             return [
@@ -82,7 +88,7 @@ class MyNetCheck(BaseCheck):
         ...
 ```
 
-El engine debe pasar el objeto en `extras` (ver `AuditEngine._run_network_checks`).
+El engine debe pasar el objeto en `extras` (ver `AuditEngine._network_one`).
 
 ## Categorías y filtros CLI
 

@@ -99,6 +99,9 @@ El flag `--run-docker` y la confirmación del entorno son necesarios. Sin el fla
 los tres tests se omiten. No ejecutar contra Docker de producción. El workflow
 usa daemons Docker-in-Docker en runners efímeros; el endpoint sin TLS se limita
 al entorno de prueba y no debe copiarse como configuración de producción.
+El job rootless prepara namespaces no privilegiados en su runner efímero antes
+de arrancar el daemon, y publica su puerto únicamente en loopback. Ese ajuste
+no se ejecuta en la estación del operador ni en hosts auditados.
 
 Referencias de implementación: [imagen oficial Docker](https://hub.docker.com/_/docker),
 [protección del daemon](https://docs.docker.com/engine/security/protect-access/).
