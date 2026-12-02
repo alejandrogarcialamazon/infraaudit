@@ -51,3 +51,44 @@ jobs:
       - run: docker build -t infraaudit:test .
       - run: docker run --rm infraaudit:test version
       - run: docker run --rm --read-only infraaudit:test doctor
+
+
+  docker-daemon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: docker:27.5.1-dind
+            rootless: "0"
+          - image: docker:28.0.4-dind
+            rootless: "0"
+          - image: docker:28.0.4-dind-rootless
+            rootless: "1"
+    services:
+      daemon:
+        image: ${{ matrix.image }}
+        env:
+          DOCKER_TLS_CERTDIR: ""
+        ports:
+          - 2375:2375
+        options: >-
+          --privileged
+          --health-cmd "docker -H tcp://127.0.0.1:2375 info"
+          --health-interval 5s --health-timeout 3s --health-retries 30
+    env:
+      DOCKER_HOST: tcp://127.0.0.1:2375
+      INFRAAUDIT_DOCKER_TEST_ISOLATED: "1"
+      INFRAAUDIT_EXPECT_ROOTLESS: ${{ matrix.rootless }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install --require-hashes -r requirements-dev.lock
+          pip install --no-deps --no-build-isolation -e .
+      - name: Audit real isolated daemon
+        run: pytest --run-docker -m docker -s

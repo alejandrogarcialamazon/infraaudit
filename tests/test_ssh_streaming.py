@@ -73,7 +73,7 @@ def make_client(channel: Channel, limit: int = 4194304):
 def test_large_stdout_and_stderr_are_drained_before_exit_status() -> None:
     channel = Channel(b"O" * 1048576, b"E" * 1048576)
     client, _, stdin = make_client(channel)
-    result = client.run("probe")
+    result = client.run("true")
     assert result.ok
     assert len(result.stdout) == len(result.stderr) == 1048576
     assert channel.read_order[:4] == [0, 1, 0, 1]
@@ -84,7 +84,7 @@ def test_large_stdout_and_stderr_are_drained_before_exit_status() -> None:
 def test_combined_limit_drains_but_marks_result_incomplete() -> None:
     channel = Channel(b"O" * 100000, b"E" * 100000)
     client, _, _ = make_client(channel, 1024)
-    result = client.run("probe")
+    result = client.run("true")
     assert result.truncated and not result.ok
     assert len(result.stdout.encode()) + len(result.stderr.encode()) == 1024
     assert not any(channel.output)
@@ -92,7 +92,7 @@ def test_combined_limit_drains_but_marks_result_incomplete() -> None:
     ctx = CheckContext(Inventory(hosts=[client.host]), host=client.host, ssh=MagicMock())
     ctx.ssh.run.return_value = result
     with pytest.raises(CheckNotEvaluableError) as error:
-        ctx.command("probe")
+        ctx.command("true")
     assert error.value.evidence["truncated"] is True
 
 
@@ -100,7 +100,7 @@ def test_total_timeout_closes_channel_with_partial_evidence() -> None:
     channel = Channel(b"partial", complete=False)
     client, _, _ = make_client(channel)
     started = time.monotonic()
-    result = client.run("probe", timeout=1)
+    result = client.run("true", timeout=1)
     assert time.monotonic() - started < 2
     assert result.timed_out and not result.ok
     assert result.stdout == "partial"
@@ -120,7 +120,7 @@ def test_exec_ack_wait_is_bounded_and_connection_closed() -> None:
     remote.exec_command.side_effect = blocked
     remote.close.side_effect = closed.set
     started = time.monotonic()
-    result = client.run("probe", timeout=1)
+    result = client.run("true", timeout=1)
     assert time.monotonic() - started < 2
     assert result.timed_out
     assert client._client is None
@@ -129,7 +129,7 @@ def test_exec_ack_wait_is_bounded_and_connection_closed() -> None:
 
 def test_nonzero_exit_status_is_preserved() -> None:
     client, _, _ = make_client(Channel(b"", b"denied", code=126))
-    result = client.run("probe")
+    result = client.run("true")
     assert not result.ok and result.exit_code == 126
     assert result.stderr == "denied"
 
@@ -139,13 +139,13 @@ def test_closed_channel_without_status_is_error() -> None:
     channel.closed = True
     client, _, _ = make_client(channel)
     with pytest.raises(SSHError, match="cerrado"):
-        client.run("probe")
+        client.run("true")
 
 
 def test_missing_status_negative_code_is_error() -> None:
     client, _, _ = make_client(Channel(code=-1))
     with pytest.raises(SSHError, match="sin estado"):
-        client.run("probe")
+        client.run("true")
 
 
 def test_receive_failure_closes_channel() -> None:
@@ -153,7 +153,7 @@ def test_receive_failure_closes_channel() -> None:
     channel.recv = MagicMock(side_effect=OSError("network error"))
     client, _, _ = make_client(channel)
     with pytest.raises(SSHError, match="canal"):
-        client.run("probe")
+        client.run("true")
     assert channel.closed
 
 
@@ -161,13 +161,13 @@ def test_receive_failure_closes_channel() -> None:
 def test_invalid_timeout_rejected(timeout: int) -> None:
     client, _, _ = make_client(Channel())
     with pytest.raises(ValueError):
-        client.run("probe", timeout=timeout)
+        client.run("true", timeout=timeout)
 
 
 def test_timeout_open_error_is_not_success() -> None:
     client, remote, _ = make_client(Channel())
     remote.exec_command.side_effect = TimeoutError("open timeout")
-    assert client.run("probe").timed_out
+    assert client.run("true").timed_out
 
 
 def test_truncated_command_result_never_ok() -> None:
@@ -180,7 +180,7 @@ def test_continuous_output_cannot_extend_total_deadline() -> None:
     channel.recv = lambda size: b"X" * size
     client, _, _ = make_client(channel, 1024)
     started = time.monotonic()
-    result = client.run("probe", timeout=1)
+    result = client.run("true", timeout=1)
     assert time.monotonic() - started < 2
     assert result.timed_out and result.truncated
     assert len(result.stdout) == 1024
@@ -190,7 +190,7 @@ def test_continuous_output_cannot_extend_total_deadline() -> None:
 def test_utf8_split_at_limit_remains_inconclusive() -> None:
     channel = Channel(b"A" * 1023 + "á".encode())
     client, _, _ = make_client(channel, 1024)
-    result = client.run("probe")
+    result = client.run("true")
     assert result.truncated and not result.ok
     assert result.stdout.endswith("\ufffd")
 
@@ -199,7 +199,7 @@ def test_open_exception_closes_connection() -> None:
     client, remote, _ = make_client(Channel())
     remote.exec_command.side_effect = OSError("connection lost")
     with pytest.raises(SSHError, match="abrir"):
-        client.run("probe")
+        client.run("true")
     remote.close.assert_called_once()
     assert client._client is None
 

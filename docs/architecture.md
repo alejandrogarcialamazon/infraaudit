@@ -27,7 +27,7 @@ hallazgos (`Finding`) exportables a JSON, Markdown y HTML.
 | `cli.py` | Interfaz Typer (`validate`, `run`, `report`, `list-checks`) |
 | `config.py` | Carga YAML, expansión `${ENV}`, validación Pydantic |
 | `models.py` | `Finding`, `CheckResult`, `HostResult`, `AuditReport`, severidades |
-| `ssh.py` | Cliente Paramiko con timeouts y **deny-list** de comandos destructivos |
+| `ssh.py` | Cliente Paramiko con timeouts y catálogo cerrado de comandos |
 | `engine.py` | Orquestación por host/categoría |
 | `checks/` | Plugins de checks (`BaseCheck` + registry) |
 | `reporting/` | Serialización a JSON/Markdown/HTML |
@@ -57,7 +57,7 @@ Ver [creating-checks.md](creating-checks.md).
 ## Garantías read-only
 
 - No hay comandos de remediación, restart, delete ni write.
-- `SSHClient` bloquea patrones peligrosos (`rm`, `docker rm`, `systemctl restart`, etc.).
+- `SSHClient` acepta únicamente operaciones del catálogo `commands.py` y argumentos validados.
 - Los checks Docker usan consultas de estado; `inspect` extrae campos selectivos.
 - Las credenciales se inyectan por variables de entorno / claves; nunca se hardcodean.
 
@@ -94,3 +94,12 @@ Al finalizar, `apply_exceptions` anota los hallazgos y registra excepciones
 vigentes, vencidas y sin coincidencias. `policy.exit_code` considera la aceptación
 solo para el umbral de severidad, preservando cobertura y cancelación.
 Ver [contrato y ejemplos consolidados](MEJORAS-16-17-PERFILES-Y-EXCEPCIONES.md).
+
+## Programación y catálogo (1.3.0)
+
+`commands.py` centraliza operaciones remotas y argumentos permitidos.
+`SSHClient.run` y `CheckContext.command` validan el contrato antes de enviar comandos.
+`scheduling.py` ofrece bloqueo local flock, estado y evidencia por corrida;
+`schedule_cli.py` incorpora generación de unidades systemd, ejecución y estado.
+Los tests Docker reales operan únicamente en daemons desechables de CI.
+Ver [documentación consolidada](MEJORAS-18-20-COMANDOS-DOCKER-PROGRAMACION.md).

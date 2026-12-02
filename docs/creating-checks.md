@@ -116,3 +116,12 @@ seguridad, o pasar `kind` a `self.finding`. Un error técnico no es un hallazgo 
 seguridad. Conservar hallazgos parciales confirmados mediante el argumento
 `findings` de `CheckNotEvaluableError`. Ver
 [mejora 02](MEJORA-02-SEGURIDAD-E-INCONCLUSOS.md).
+
+## Comandos remotos admitidos (1.3.0)
+
+Usar `ctx.command(AuditCommand("linux.hostname"))`, importando `AuditCommand` desde
+`infraaudit.commands`. Las cadenas solo se admiten si coinciden con el catálogo
+auditado. Un plugin que necesite otra operación debe ampliar el catálogo y sus
+pruebas, sin introducir argumentos arbitrarios de shell. El catálogo no aísla
+código Python de plugins; ejecutar solo plugins de confianza.
+Ver [contrato y compatibilidad](MEJORAS-18-20-COMANDOS-DOCKER-PROGRAMACION.md).

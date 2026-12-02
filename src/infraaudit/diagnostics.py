@@ -9,6 +9,7 @@ from typing import Any
 
 import paramiko
 
+from infraaudit.commands import COMMANDS
 from infraaudit.config import Inventory
 from infraaudit.ssh import SSHClient
 
@@ -55,7 +56,7 @@ def doctor(inventory: Inventory | None = None, probe: bool = False) -> dict[str,
         if probe:
             try:
                 with SSHClient(host) as ssh:
-                    ok = ssh.run("true").ok
+                    ok = ssh.run(COMMANDS["probe"]).ok
             except Exception:
                 ok = False
             checks.append({"check": "ssh_probe", "target": host.id, "ok": ok})

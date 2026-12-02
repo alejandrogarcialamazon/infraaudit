@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from infraaudit.checks.base import BaseCheck, CheckContext, CheckNotEvaluableError
+from infraaudit.commands import COMMANDS, AuditCommand
 from infraaudit.models import CheckCategory, Finding, FindingKind, Severity
 from infraaudit.ssh import CommandResult
 
@@ -50,7 +51,7 @@ class DockerVersionCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        data = _docker_json(ctx, "docker version --format '{{json .}}'")
+        data = _docker_json(ctx, COMMANDS["docker.version"])
         if not isinstance(data, dict) or not isinstance(data.get("Server"), dict):
             raise CheckNotEvaluableError("Docker no informó versión del servidor")
         server = data["Server"].get("Version")
@@ -74,7 +75,7 @@ class DockerContainersCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = _docker_command(ctx, "docker ps -a --format '{{json .}}'", allow_empty=True)
+        result = _docker_command(ctx, COMMANDS["docker.containers"], allow_empty=True)
         containers = []
         for line in result.stdout.splitlines():
             if not line.strip():
@@ -140,10 +141,7 @@ class DockerResourcesCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        stats_fmt = "{{.Name}}\t{{.CPUPerc}}\t{{.MemPerc}}\t{{.MemUsage}}"
-        result = _docker_command(
-            ctx, f"docker stats --no-stream --format '{stats_fmt}'", allow_empty=True
-        )
+        result = _docker_command(ctx, COMMANDS["docker.resources"], allow_empty=True)
         findings: list[Finding] = []
         for line in result.stdout.splitlines():
             parts = line.split("\t")
@@ -175,7 +173,7 @@ class DockerResourcesCheck(BaseCheck):
                 )
             )
         if not findings:
-            running = _docker_command(ctx, "docker ps -q", allow_empty=True)
+            running = _docker_command(ctx, COMMANDS["docker.running_ids"], allow_empty=True)
             if running.output:
                 raise CheckNotEvaluableError("docker stats sin datos para contenedores activos")
             findings.append(
@@ -198,7 +196,7 @@ class DockerSecurityCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = _docker_command(ctx, "docker ps -q", allow_empty=True)
+        result = _docker_command(ctx, COMMANDS["docker.running_ids"], allow_empty=True)
         ids = [x.strip() for x in result.stdout.splitlines() if x.strip()]
         findings: list[Finding] = []
         if any(not re.fullmatch(r"[a-fA-F0-9]{12,64}", identifier) for identifier in ids):
@@ -212,14 +210,7 @@ class DockerSecurityCheck(BaseCheck):
                 )
             ]
 
-        inspect_format = (
-            "{{json .Name}}|{{json .Config.User}}|"
-            "{{if .Config.Healthcheck}}{{json (index .Config.Healthcheck.Test 0)}}"
-            "{{else}}null{{end}}|"
-            "{{json .HostConfig.Privileged}}|{{json .HostConfig.RestartPolicy}}|"
-            "{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}"
-        )
-        raw = _docker_command(ctx, f"docker inspect --format '{inspect_format}' {' '.join(ids)}")
+        raw = _docker_command(ctx, AuditCommand("docker.security_inspect", tuple(ids)).render())
         data = []
         for line in raw.output.splitlines():
             try:
@@ -345,9 +336,7 @@ class DockerNetworksCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = _docker_command(
-            ctx, "docker network ls --format '{{.Name}}\t{{.Driver}}\t{{.Scope}}'", allow_empty=True
-        )
+        result = _docker_command(ctx, COMMANDS["docker.networks"], allow_empty=True)
         networks = [ln for ln in result.stdout.splitlines() if ln.strip()]
         if any(len(line.split("\t")) != 3 for line in networks):
             raise CheckNotEvaluableError("Fila de redes Docker incompleta")
@@ -370,9 +359,7 @@ class DockerVolumesCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = _docker_command(
-            ctx, "docker volume ls --format '{{.Name}}\t{{.Driver}}'", allow_empty=True
-        )
+        result = _docker_command(ctx, COMMANDS["docker.volumes"], allow_empty=True)
         volumes = [ln for ln in result.stdout.splitlines() if ln.strip()]
         if any(len(line.split("\t")) != 2 for line in volumes):
             raise CheckNotEvaluableError("Fila de volúmenes Docker incompleta")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from infraaudit.checks.base import BaseCheck, CheckContext, CheckNotEvaluableError
+from infraaudit.commands import COMMANDS
 from infraaudit.models import CheckCategory, Finding, FindingKind, Severity
 
 
@@ -13,9 +14,7 @@ class GatewayCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command(
-            "ip route show default 2>/dev/null || route -n 2>/dev/null | awk '/^0.0.0.0/ {print}'"
-        )
+        result = ctx.command(COMMANDS["linux.gateway"])
         if not result.output:
             return [
                 self.finding(
@@ -43,7 +42,7 @@ class DnsResolversCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("cat /etc/resolv.conf 2>/dev/null")
+        result = ctx.command(COMMANDS["linux.dns"])
         nameservers = [
             line.split()[1]
             for line in result.stdout.splitlines()
@@ -76,8 +75,8 @@ class NtpCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        timedate = ctx.ssh.run("LC_ALL=C timedatectl show -p NTPSynchronized --value 2>/dev/null")
-        chronyc = ctx.ssh.run("chronyc tracking 2>/dev/null")
+        timedate = ctx.ssh.run(COMMANDS["linux.ntp_timedate"])
+        chronyc = ctx.ssh.run(COMMANDS["linux.ntp_chrony"])
         if not ((timedate.ok and timedate.output) or (chronyc.ok and chronyc.output)):
             raise CheckNotEvaluableError("No se pudo consultar ninguna fuente NTP")
         evidence = {"timedatectl": timedate.output, "chronyc": chronyc.output}
@@ -139,7 +138,7 @@ class ListeningPortsCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("ss -tuln 2>/dev/null || netstat -tuln 2>/dev/null")
+        result = ctx.command(COMMANDS["linux.listening_ports"])
         if "State" not in result.stdout and "Proto" not in result.stdout:
             raise CheckNotEvaluableError("Salida de ss/netstat sin cabecera reconocible")
         lines = [
@@ -184,9 +183,7 @@ class SystemdFailedCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command(
-            "systemctl --failed --no-legend --no-pager 2>/dev/null", allow_empty=True
-        )
+        result = ctx.command(COMMANDS["linux.systemd_failed"], allow_empty=True)
         lines = [ln for ln in result.stdout.splitlines() if ln.strip()]
         if not lines:
             return [

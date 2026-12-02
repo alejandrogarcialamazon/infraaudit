@@ -20,6 +20,7 @@ from infraaudit.logging_setup import setup_logging
 from infraaudit.models import AuditReport, CheckCategory
 from infraaudit.policy import exit_code
 from infraaudit.reporting import get_reporter, write_report
+from infraaudit.schedule_cli import app as schedule_app
 
 app = typer.Typer(
     name="infraaudit",
@@ -27,6 +28,7 @@ app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
 )
+app.add_typer(schedule_app, name="schedule")
 console = Console(stderr=True)
 
 

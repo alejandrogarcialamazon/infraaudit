@@ -18,6 +18,8 @@ Diseñada para consultoría, DevOps y SRE. Los checks incluidos consultan estado
 - Separación entre hallazgos de seguridad, problemas operativos y diagnósticos inconclusos
 - Perfiles por host/etiqueta con controles y umbrales específicos
 - Excepciones exactas con responsable, motivo y vencimiento, sin eliminar evidencia
+- Catálogo SSH cerrado con argumentos validados; auditorías programadas con systemd
+- Pruebas contra daemons Docker reales y rootless en CI
 - Timeouts, logging, validación Pydantic, variables de entorno
 - Empaquetado con `pyproject.toml`, tests (`pytest`), lint (`ruff`), types (`mypy`)
 
@@ -142,6 +144,23 @@ Incluye precedencias, ejemplos, vencimientos, códigos de salida y compatibilida
 Ver [inventario de demostración](examples/profiles-exceptions.example.yml) y
 [evidencia de validación](docs/VALIDACION-16-17.md).
 
+## Mejoras 18 a 20 (1.3.0 beta)
+
+[Documentación consolidada: comandos SSH, Docker real y programación](docs/MEJORAS-18-20-COMANDOS-DOCKER-PROGRAMACION.md).
+Incluye compatibilidad de plugins, pruebas aisladas, generación de unidades systemd,
+registros y detección de tareas interrumpidas o antiguas. Ver [validación](docs/VALIDACION-18-20.md).
+
+```bash
+infraaudit schedule --help
+infraaudit schedule generate inventory.yml --name diaria --on-calendar daily \
+  --state-dir "$HOME/.local/state/infraaudit/diaria"
+infraaudit schedule status --state-dir "$HOME/.local/state/infraaudit/diaria" \
+  --max-age-seconds 90000
+```
+
+La generación no activa el timer ni audita los destinos. Revisar las unidades antes
+de su activación; mantener el estado de ejecución en un filesystem local privado.
+
 ## Docker
 
 ```bash
@@ -159,7 +178,7 @@ mypy src
 
 ## Principios
 
-1. Checks de diagnóstico sin remediación; la deny-list SSH es una defensa parcial, no un sandbox
+1. Checks de diagnóstico sin remediación; catálogo SSH cerrado, sin aislamiento de plugins
 2. **Sin secretos en código** — solo env vars / archivos de clave
 3. **Extensible** — un check = una clase
 4. **Entregable a cliente** — HTML autocontenido y Markdown limpio

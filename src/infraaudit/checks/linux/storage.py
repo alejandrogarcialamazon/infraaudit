@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from infraaudit.checks.base import BaseCheck, CheckContext, CheckNotEvaluableError
+from infraaudit.commands import COMMANDS
 from infraaudit.models import CheckCategory, Finding, FindingKind, Severity
 
 
@@ -15,7 +16,7 @@ class FilesystemCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("df -P -x tmpfs -x devtmpfs -x squashfs")
+        result = ctx.command(COMMANDS["linux.filesystems"])
         findings: list[Finding] = []
         thr = ctx.thresholds
         lines = result.stdout.strip().splitlines()
@@ -64,7 +65,7 @@ class InodeCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("df -Pi -x tmpfs -x devtmpfs -x squashfs")
+        result = ctx.command(COMMANDS["linux.inodes"])
         findings: list[Finding] = []
         thr = ctx.thresholds
         for line in result.stdout.strip().splitlines()[1:]:
@@ -114,7 +115,7 @@ class MountsCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("findmnt -A -n -o TARGET,SOURCE,FSTYPE,OPTIONS")
+        result = ctx.command(COMMANDS["linux.mounts"])
         findings: list[Finding] = []
         risky = ("noexec",)  # informational flags of interest
         rw_tmp = False

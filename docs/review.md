@@ -1,6 +1,6 @@
 # Evaluación vigente de InfraAudit — 01/12/2026
 
-Versión 1.2.0 beta. La arquitectura separa configuración, transporte, checks,
+Versión 1.3.0 beta. La arquitectura separa configuración, transporte, checks,
 motor y reportes. Las mejoras05 a15 del informe original están implementadas;
 cada una dispone de su documento MEJORA-XX y de evidencia de validación en
 [VALIDACION-05-15.md](VALIDACION-05-15.md).
@@ -15,14 +15,20 @@ Las mejoras 16 y 17 incorporan perfiles por host/etiqueta y excepciones temporal
 sin eliminar evidencia. Ver [documentación consolidada](MEJORAS-16-17-PERFILES-Y-EXCEPCIONES.md)
 y [validación](VALIDACION-16-17.md).
 
+Las mejoras 18 a 20 añaden catálogo SSH, integración Docker real y programación
+con registro verificable. Ver [documentación consolidada](MEJORAS-18-20-COMANDOS-DOCKER-PROGRAMACION.md)
+y [validación](VALIDACION-18-20.md).
+
 ## Límites pendientes
 
-- La deny-list SSH es una defensa parcial, no un sandbox de plugins. Usar permisos
-  mínimos y destinos autorizados; la herramienta no remedia infraestructura.
+- El catálogo SSH restringe el transporte oficial; no es un sandbox de plugins.
+  Usar permisos mínimos y destinos autorizados; no hay remediaciones.
 - El timeout SSH limita la espera local y puede dejar el proceso remoto en curso.
   La cancelación es cooperativa y espera operaciones activas con sus timeouts.
-- Las pruebas Docker de protocolo son controladas; la imagen real se prueba en
-  CI. No se certifica el comportamiento de todas las versiones del daemon.
+- CI incorpora daemons Docker reales 27.5.1, 28.0.4 y 28.0.4 rootless, además del
+  protocolo controlado y la imagen. No se certifican otras versiones.
+- La programación requiere Linux/systemd y estado local privado. Generar unidades
+  no las activa. Revisar status con max-age para detectar ejecuciones atrasadas.
 - Reportes con identidades históricas ambiguas no pueden compararse de forma
   fiable y se rechazan; los archivos anteriores siguen siendo legibles.
 - La redacción no anonimiza toda la evidencia. Datos arbitrarios que no estén

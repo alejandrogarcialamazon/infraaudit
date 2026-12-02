@@ -213,3 +213,43 @@ def test_cli_http_exception_full_flow(server, monkeypatch, tmp_path, expires_at,
     regenerated = CliRunner().invoke(app, ["report", str(output), "--format", "markdown"])
     assert regenerated.exit_code == 0, regenerated.output
     assert "temporary:" in regenerated.stdout
+
+
+@pytest.mark.parametrize(
+    "endpoint,code,state",
+    [
+        ("/health", 0, "succeeded"),
+        ("/down", 2, "policy_failed"),
+    ],
+)
+def test_scheduled_http_audit_end_to_end(server, monkeypatch, tmp_path, endpoint, code, state):
+    import yaml
+
+    from infraaudit.scheduling import job_status
+
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    inventory = tmp_path / "scheduled.yml"
+    inventory.write_text(
+        yaml.safe_dump(
+            {
+                "http_services": [
+                    {"id": "api", "url": f"http://127.0.0.1:{server.server_address[1]}{endpoint}"}
+                ]
+            }
+        )
+    )
+    directory = tmp_path / "state"
+    result = CliRunner().invoke(
+        app, ["schedule", "run", str(inventory), "--state-dir", str(directory), "--fail-on", "high"]
+    )
+    assert result.exit_code == code, result.output
+    observed = job_status(directory, 300)
+    assert observed["status"] == state
+    assert observed["healthy"] == (code == 0)
+    payload = json.loads(Path(observed["report_path"]).read_text())
+    assert payload["summary"]["complete"]
+    assert len((directory / "events.jsonl").read_text().splitlines()) == 2
+    status = CliRunner().invoke(
+        app, ["schedule", "status", "--state-dir", str(directory), "--max-age-seconds", "300"]
+    )
+    assert status.exit_code == (0 if code == 0 else 1)

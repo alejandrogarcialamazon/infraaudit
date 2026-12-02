@@ -13,6 +13,7 @@ from typing import Any, Self
 
 import paramiko
 
+from infraaudit.commands import AuditCommand, CommandRejectedError, command_text
 from infraaudit.config import HostConfig, SSHAuth
 
 logger = logging.getLogger(__name__)
@@ -52,35 +53,6 @@ class CommandResult:
 
 class SSHClient(AbstractContextManager["SSHClient"]):
     """Wrapper paramiko limitado a operaciones no destructivas."""
-
-    # Prefijos/comandos bloqueados para reforzar el modo read-only.
-    _BLOCKED_PATTERNS = (
-        "rm ",
-        "rm\t",
-        "mkfs",
-        "dd if=",
-        "shutdown",
-        "reboot",
-        "poweroff",
-        "halt",
-        "userdel",
-        "passwd ",
-        "chmod 777",
-        "> /",
-        "tee ",
-        "mv ",
-        "truncate",
-        "kill -9",
-        "systemctl stop",
-        "systemctl restart",
-        "systemctl disable",
-        "docker rm",
-        "docker rmi",
-        "docker stop",
-        "docker kill",
-        "docker volume rm",
-        "iptables -F",
-    )
 
     def __init__(self, host: HostConfig) -> None:
         self.host = host
@@ -140,12 +112,13 @@ class SSHClient(AbstractContextManager["SSHClient"]):
             self._client.close()
             self._client = None
 
-    def run(self, command: str, timeout: int | None = None) -> CommandResult:
+    def run(self, command: str | AuditCommand, timeout: int | None = None) -> CommandResult:
         """Ejecuta un comando remoto de solo lectura."""
         if self._client is None:
             raise SSHError("Cliente SSH no conectado")
 
         self._assert_readonly(command)
+        command = command_text(command)
         effective_timeout = self.host.timeout if timeout is None else timeout
         if effective_timeout <= 0:
             raise ValueError("El timeout debe ser positivo")
@@ -235,13 +208,11 @@ class SSHClient(AbstractContextManager["SSHClient"]):
             except (paramiko.SSHException, OSError):
                 logger.debug("No se pudo cerrar limpiamente el canal de %s", self.host.id)
 
-    def _assert_readonly(self, command: str) -> None:
-        lowered = command.lower().strip()
-        for pattern in self._BLOCKED_PATTERNS:
-            if pattern in lowered:
-                raise SSHError(
-                    f"Comando bloqueado (modo read-only): patrón '{pattern}' en '{command}'"
-                )
+    def _assert_readonly(self, command: str | AuditCommand) -> None:
+        try:
+            command_text(command)
+        except CommandRejectedError as exc:
+            raise SSHError("Comando bloqueado: fuera del catálogo de solo lectura") from exc
 
     @staticmethod
     def _load_private_key(auth: SSHAuth) -> paramiko.PKey | None:

@@ -1,6 +1,6 @@
 # InfraAudit — Manual técnico
 
-**Versión 1.2.0 beta** · Auditorías read-only de infraestructura Linux, Docker y red
+**Versión 1.3.0 beta** · Auditorías read-only de infraestructura Linux, Docker y red
 
 ---
 
@@ -111,7 +111,7 @@ Filtros:
 - Preferir autenticación por clave + agent
 - Verificar fingerprints y registrar hosts en `known_hosts`; SSH rechaza claves desconocidas
 - Limitar el usuario SSH a permisos de lectura necesarios (`sudo` sin password solo si es imprescindible y acotado)
-- Revisar deny-list de `ssh.py` antes de añadir comandos nuevos
+- Extender el catálogo `commands.py` con revisión y pruebas al añadir operaciones remotas
 - Conservar `results.json` como evidencia de auditoría
 
 ## 10. Empaquetado y calidad
@@ -182,3 +182,10 @@ Ver la [documentación consolidada de mejoras 16 y 17](MEJORAS-16-17-PERFILES-Y-
 para asignación por host/etiqueta, precedencia de umbrales, excepciones exactas con
 vencimiento y comportamiento de reportes y códigos de salida. El esquema JSON
 es 3.1; se mantiene la lectura de reportes anteriores.
+
+## 18. Catálogo SSH, Docker real y programación — versión 1.3.0
+
+Ver la [documentación consolidada de mejoras 18 a 20](MEJORAS-18-20-COMANDOS-DOCKER-PROGRAMACION.md)
+para la API de comandos admitidos, la matriz Docker y las operaciones
+`infraaudit schedule generate`, `run` y `status`. Generar unidades no las activa;
+los registros y el bloqueo deben alojarse en un filesystem local privado.

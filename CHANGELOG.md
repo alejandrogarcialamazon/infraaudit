@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — 2026-12-01 (beta)
+
+- Mejora 18: catálogo SSH cerrado, operaciones fijas e inspect con IDs validados.
+- Checks y doctor migrados; comandos arbitrarios de plugins requieren adaptación.
+- Mejora 19: tests de seis checks contra daemons Docker reales, matriz 27/28 y rootless.
+- Mejora 20: schedule generate/run/status, timers systemd persistentes y no activados por defecto.
+- Exclusión con flock, evidencia por corrida, diario, estado atómico y detección de interrupciones.
+- Pruebas de permisos, fallos, concurrencia, rutas systemd e integraciones HTTP del programador.
+- Documentación y validación consolidadas; esquema de reportes 3.1 sin cambios.
+
 ## 1.2.0 — 2026-12-01 (beta)
 
 - Mejora 16: perfiles por host o etiqueta, controles seleccionados y umbrales parciales.

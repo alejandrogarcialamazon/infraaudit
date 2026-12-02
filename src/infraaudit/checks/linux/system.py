@@ -6,6 +6,7 @@ import math
 import time
 
 from infraaudit.checks.base import BaseCheck, CheckContext, CheckNotEvaluableError
+from infraaudit.commands import COMMANDS
 from infraaudit.models import CheckCategory, Finding, Severity
 
 
@@ -16,7 +17,7 @@ class HostnameCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("hostname")
+        result = ctx.command(COMMANDS["linux.hostname"])
         hostname = result.output or "unknown"
         return [
             self.finding(
@@ -35,9 +36,7 @@ class DistributionCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command(
-            "cat /etc/os-release 2>/dev/null || cat /etc/redhat-release 2>/dev/null"
-        )
+        result = ctx.command(COMMANDS["linux.distribution"])
         pretty = "unknown"
         for line in result.stdout.splitlines():
             if line.startswith("PRETTY_NAME="):
@@ -64,7 +63,7 @@ class KernelCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("uname -r")
+        result = ctx.command(COMMANDS["linux.kernel"])
         kernel = result.output or "unknown"
         return [
             self.finding(
@@ -83,7 +82,7 @@ class UptimeCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("cat /proc/uptime")
+        result = ctx.command(COMMANDS["linux.uptime"])
         seconds = 0.0
         if result.ok and result.output:
             seconds = float(result.output.split()[0])
@@ -126,16 +125,16 @@ class CpuCheck(BaseCheck):
                 raise CheckNotEvaluableError("Contadores CPU negativos")
             return sum(values), values[3] + values[4]
 
-        first = counters(ctx.command("cat /proc/stat").output)
+        first = counters(ctx.command(COMMANDS["linux.cpu"]).output)
         started = time.monotonic()
         time.sleep(0.2)
-        second = counters(ctx.command("cat /proc/stat").output)
+        second = counters(ctx.command(COMMANDS["linux.cpu"]).output)
         interval = time.monotonic() - started
         delta, idle = second[0] - first[0], second[1] - first[1]
         if delta <= 0 or not 0 <= idle <= delta:
             raise CheckNotEvaluableError("Muestras CPU sin delta válido")
         usage = 100 * (delta - idle) / delta
-        nproc = ctx.command("nproc")
+        nproc = ctx.command(COMMANDS["linux.cores"])
         if not nproc.output.isdigit() or int(nproc.output) < 1:
             raise CheckNotEvaluableError("Número de CPU inválido")
         cores = int(nproc.output)
@@ -172,7 +171,7 @@ class MemoryCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        result = ctx.command("cat /proc/meminfo")
+        result = ctx.command(COMMANDS["linux.memory"])
         values: dict[str, int] = {}
         for line in result.stdout.splitlines():
             parts = line.split()
@@ -225,8 +224,8 @@ class LoadAverageCheck(BaseCheck):
 
     def execute(self, ctx: CheckContext) -> list[Finding]:
         assert ctx.ssh is not None and ctx.host is not None
-        load = ctx.command("cat /proc/loadavg")
-        nproc = ctx.command("nproc")
+        load = ctx.command(COMMANDS["linux.load"])
+        nproc = ctx.command(COMMANDS["linux.cores"])
         if not nproc.output.isdigit() or int(nproc.output) < 1:
             raise CheckNotEvaluableError("Número de CPU inválido")
         cores = int(nproc.output)

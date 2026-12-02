@@ -7,6 +7,7 @@ import time
 from abc import ABC, abstractmethod
 from typing import Any
 
+from infraaudit.commands import AuditCommand, command_text
 from infraaudit.config import HostConfig, Inventory, Thresholds
 from infraaudit.models import (
     CheckCategory,
@@ -53,9 +54,10 @@ class CheckContext:
         self.target = target
         self.extras = extras if extras is not None else {}
 
-    def command(self, command: str, *, allow_empty: bool = False) -> CommandResult:
+    def command(self, command: str | AuditCommand, *, allow_empty: bool = False) -> CommandResult:
         if self.ssh is None:
             raise CheckNotEvaluableError("No hay sesión SSH disponible")
+        command = command_text(command)
         result = self.ssh.run(command)
         if not result.ok or (not allow_empty and not result.output):
             raise CheckNotEvaluableError(

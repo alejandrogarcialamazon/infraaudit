@@ -85,6 +85,12 @@ def sample_report() -> AuditReport:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
+        "--run-docker",
+        action="store_true",
+        default=False,
+        help="Pruebas destructivas solo en daemon Docker desechable",
+    )
+    parser.addoption(
         "--run-integration",
         action="store_true",
         default=False,
@@ -93,9 +99,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if config.getoption("--run-integration"):
-        return
     skip = pytest.mark.skip(reason="Requiere --run-integration y sockets loopback")
+    docker_skip = pytest.mark.skip(reason="Requiere --run-docker y daemon Docker desechable")
     for item in items:
-        if "integration" in item.keywords:
+        if "integration" in item.keywords and not config.getoption("--run-integration"):
             item.add_marker(skip)
+        if "docker" in item.keywords and not config.getoption("--run-docker"):
+            item.add_marker(docker_skip)
