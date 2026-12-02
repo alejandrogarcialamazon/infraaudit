@@ -20,14 +20,22 @@ Fecha: 02/12/2026. Versión 1.3.0 beta. Linux, CPython 3.14.4.
 
 ## Verificación Docker real en CI
 
-El workflow `.github/workflows/ci.yml` añade tres variantes independientes de
-Docker-in-Docker: 27.5.1, 28.0.4 y 28.0.4 rootless. Cada una ejecuta los tres tests
-con `pytest --run-docker -m docker -s`. Los logs imprimen versión y modo del daemon
-para dejar evidencia del entorno. CI exige además un reporte JUnit con exactamente
-los tres tests aprobados, sin omisiones, mediante `scripts/check_docker_results.py`.
-El resultado definitivo se verificará al
-publicar esta entrega; este documento distingue la evidencia local ya obtenida
-de la verificación remota.
+El workflow `.github/workflows/ci.yml` verifica tres variantes independientes de
+Docker-in-Docker. En la [CI aprobada del código ac04e19](https://github.com/alejandrogarcialamazon/infraaudit/actions/runs/46800485837),
+los logs y el control JUnit confirman:
+
+| Daemon real | Modo informado por el servidor | Resultado |
+| --- | --- | --- |
+| Docker 27.5.1 | Estándar | 3 passed, sin omisiones |
+| Docker 28.0.4 | Estándar | 3 passed, sin omisiones |
+| Docker 28.0.4 | Rootless | 3 passed, sin omisiones |
+
+Cada job ejecuta `pytest --run-docker -m docker -s` y genera un reporte JUnit.
+`scripts/check_docker_results.py` exige los tres casos esperados aprobados y
+rechaza cualquier omisión o selección incompleta. Los logs registran versión y
+modo del daemon. También aprobaron los jobs Python 3.12, 3.13 y 3.14 y la
+construcción/ejecución de la imagen de InfraAudit. Esto verifica 379 casos únicos:
+376 aprobados localmente y tres adicionales de Docker repetidos en cada daemon.
 
 Las pruebas de daemon incluyen los seis checks, contenedores con salud correcta
 e incorrecta, privileged, un contenedor detenido con error, red y volumen, y
