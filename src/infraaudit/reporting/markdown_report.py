@@ -73,6 +73,41 @@ class MarkdownReporter(BaseReporter):
         for sev in _SEV_ORDER:
             lines.append(f"| {sev.value} | {summary['by_severity'].get(sev.value, 0)} |")
 
+        lines.extend(["", "## Profiles and exceptions / perfiles y excepciones", ""])
+        for host in report.host_results:
+            lines.append(
+                f"- Host `{host.host_id}`: profile `{host.profile or 'global'}`; "
+                f"thresholds `{host.effective_thresholds}`"
+            )
+        lines.append(
+            f"- Excepted findings: {summary['excepted_findings']}; "
+            f"expired exceptions: {summary['expired_exceptions']}"
+        )
+        lines.extend(
+            [
+                "",
+                "| ID | Status | Check | Target | Selector | Owner | Expires | "
+                "Reason | Matched finding IDs |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for exception in report.exceptions:
+            cells = [
+                exception.id,
+                exception.status,
+                exception.check,
+                exception.target,
+                exception.finding_id or exception.rule_id or "",
+                exception.owner,
+                exception.expires_at.isoformat(),
+                exception.reason,
+                ", ".join(exception.matched_findings) or "unmatched",
+            ]
+            lines.append(
+                "| "
+                + " | ".join(str(cell).replace("|", "\\|").replace("\n", " ") for cell in cells)
+                + " |"
+            )
         lines.extend(["", "## Hosts", ""])
         for host in report.host_results:
             lines.append(f"### {host.host_id} (`{host.address}`)")
@@ -90,6 +125,15 @@ class MarkdownReporter(BaseReporter):
             lines.append("| --- | --- | --- | --- | --- | --- |")
             for f in findings:
                 msg = f.message.replace("|", "\\|")
+                if f.exceptions:
+                    msg += (
+                        " [exceptions: "
+                        + ", ".join(
+                            e.id.replace("|", "\\|").replace("\n", " ") + ":" + e.status
+                            for e in f.exceptions
+                        )
+                        + "]"
+                    )
                 rec = f.recommendation.replace("|", "\\|")
                 lines.append(
                     f"| {f.severity.value} | {f.kind.value} | `{f.check}` | "
@@ -104,6 +148,15 @@ class MarkdownReporter(BaseReporter):
             for result in report.network_results:
                 for f in result.findings:
                     msg = f.message.replace("|", "\\|")
+                    if f.exceptions:
+                        msg += (
+                            " [exceptions: "
+                            + ", ".join(
+                                e.id.replace("|", "\\|").replace("\n", " ") + ":" + e.status
+                                for e in f.exceptions
+                            )
+                            + "]"
+                        )
                     rec = f.recommendation.replace("|", "\\|")
                     lines.append(
                         f"| {f.severity.value} | {f.kind.value} | `{f.check}` | "

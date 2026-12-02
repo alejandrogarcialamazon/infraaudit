@@ -1,6 +1,6 @@
-# Evaluación vigente de InfraAudit — 16/11/2026
+# Evaluación vigente de InfraAudit — 01/12/2026
 
-Versión1.1.0 beta. La arquitectura separa configuración, transporte, checks,
+Versión 1.2.0 beta. La arquitectura separa configuración, transporte, checks,
 motor y reportes. Las mejoras05 a15 del informe original están implementadas;
 cada una dispone de su documento MEJORA-XX y de evidencia de validación en
 [VALIDACION-05-15.md](VALIDACION-05-15.md).
@@ -10,6 +10,10 @@ selectivas, DNS tipado, confianza y redirecciones HTTP/TLS, políticas de salida
 preflight, filtros/plan, concurrencia y cancelación, reportes atómicos comparables
 y dependencias fijadas con hashes. Se conservan los estados independientes de
 salud/ejecución y las medidas de confidencialidad previas.
+
+Las mejoras 16 y 17 incorporan perfiles por host/etiqueta y excepciones temporales
+sin eliminar evidencia. Ver [documentación consolidada](MEJORAS-16-17-PERFILES-Y-EXCEPCIONES.md)
+y [validación](VALIDACION-16-17.md).
 
 ## Límites pendientes
 
@@ -31,7 +35,7 @@ salud/ejecución y las medidas de confidencialidad previas.
 
 ## Compatibilidad
 
-El esquema JSON nuevo es3.0 e incluye fingerprint e identidad de hallazgos.
+El esquema JSON nuevo es 3.1 e incluye fingerprint e identidad de hallazgos.
 Las opciones anteriores y los reportes legacy se conservan. Cambian deliberadamente
 los diagnósticos basados antes en datos acumulados o ambiguos; revisar las reglas
 y cobertura al comparar contra auditorías previas. Ver CHANGELOG.md.

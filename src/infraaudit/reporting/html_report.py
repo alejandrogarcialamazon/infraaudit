@@ -60,6 +60,19 @@ class HtmlReporter(BaseReporter):
             f"<td>{r.security_failed}</td><td>{_esc(r.reason or '')}</td></tr>"
             for r in report.all_results
         )
+        policy_rows = "".join(
+            f"<tr><td>{_esc(h.host_id)}</td><td>{_esc(h.profile or 'global')}</td>"
+            f"<td>{_esc(h.effective_thresholds)}</td></tr>"
+            for h in report.host_results
+        )
+        exception_rows = "".join(
+            f"<tr><td>{_esc(e.id)}</td><td>{e.status}</td>"
+            f"<td>{_esc(e.check)}</td><td>{_esc(e.target)}</td>"
+            f"<td>{_esc(e.finding_id or e.rule_id or '')}</td><td>{_esc(e.owner)}</td>"
+            f"<td>{_esc(e.expires_at.isoformat())}</td><td>{_esc(e.reason)}</td>"
+            f"<td>{_esc(', '.join(e.matched_findings) or 'unmatched')}</td></tr>"
+            for e in report.exceptions
+        )
         finished = report.finished_at.isoformat() if report.finished_at else "N/A"
         return f"""<!DOCTYPE html>
 <html lang="es">
@@ -141,6 +154,17 @@ class HtmlReporter(BaseReporter):
     <th>Assessment</th><th>Security failed</th><th>Reason</th></tr></thead>
     <tbody>{execution_rows}</tbody></table>
   </section>
+  <section>
+    <h2>Profiles and exceptions / perfiles y excepciones</h2>
+    <p>Excepted findings: {summary["excepted_findings"]} ·
+    Expired exceptions: {summary["expired_exceptions"]}</p>
+    <table><thead><tr><th>Host</th><th>Profile</th><th>Thresholds</th></tr></thead>
+    <tbody>{policy_rows}</tbody></table>
+    <table><thead><tr><th>ID</th><th>Status</th><th>Check</th><th>Target</th><th>Selector</th>
+    <th>Owner</th><th>Expires</th>
+    <th>Reason</th><th>Matched finding IDs</th></tr></thead>
+    <tbody>{exception_rows}</tbody></table>
+  </section>
   <h2>Hosts</h2>
   {"".join(host_sections) or "<p>No hosts audited.</p>"}
   {network_section}
@@ -165,10 +189,11 @@ class HtmlReporter(BaseReporter):
                 f"<td><code>{_esc(f.target)}</code></td>"
                 f"<td>{_esc(f.message)}</td>"
                 f"<td>{_esc(f.recommendation)}</td>"
+                f"<td>{_esc(', '.join(e.id + ':' + e.status for e in f.exceptions))}</td>"
                 "</tr>"
             )
         return (
             "<table><thead><tr>"
-            "<th>Severity</th><th>Kind</th><th>Check</th><th>Target</th><th>Message</th><th>Recommendation</th>"
+            "<th>Severity</th><th>Kind</th><th>Check</th><th>Target</th><th>Message</th><th>Recommendation</th><th>Exceptions</th>"
             "</tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
         )

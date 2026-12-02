@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field, model_validator
 
@@ -62,9 +62,26 @@ class Assessment(StrEnum):
     UNKNOWN = "unknown"
 
 
+class ExceptionAnnotation(BaseModel):
+    id: str
+    owner: str
+    reason: str
+    expires_at: datetime
+    status: Literal["active", "expired"]
+
+
+class ExceptionEvaluation(ExceptionAnnotation):
+    check: str
+    target: str
+    rule_id: str | None = None
+    finding_id: str | None = None
+    matched_findings: list[str] = Field(default_factory=list)
+
+
 class Finding(BaseModel):
     """Hallazgo individual producido por un check."""
 
+    exceptions: list[ExceptionAnnotation] = Field(default_factory=list)
     rule_id: str = ""
     severity: Severity
     kind: FindingKind = FindingKind.UNCLASSIFIED
@@ -81,6 +98,11 @@ class Finding(BaseModel):
     def finding_id(self) -> str:
         key = "\0".join((self.check, self.target, self.kind.value, self.rule_id))
         return hashlib.sha256(key.encode()).hexdigest()[:24]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def excepted(self) -> bool:
+        return any(item.status == "active" for item in self.exceptions)
 
     def severity_rank(self) -> int:
         return SEVERITY_ORDER[self.severity]
@@ -151,6 +173,8 @@ class CheckResult(BaseModel):
 class HostResult(BaseModel):
     """Resultados de todos los checks ejecutados contra un host."""
 
+    profile: str | None = None
+    effective_thresholds: dict[str, float] = Field(default_factory=dict)
     host_id: str
     hostname: str
     address: str
@@ -168,7 +192,8 @@ class HostResult(BaseModel):
 class AuditReport(BaseModel):
     """Informe completo de una corrida de InfraAudit."""
 
-    schema_version: str = "3.0"
+    schema_version: str = "3.1"
+    exceptions: list[ExceptionEvaluation] = Field(default_factory=list)
     cancelled: bool = False
     inventory_fingerprint: str = ""
     execution_workers: int = 1
@@ -224,6 +249,11 @@ class AuditReport(BaseModel):
             if f.kind == FindingKind.SECURITY and f.severity != Severity.INFO
         ]
         return {
+            "excepted_findings": sum(f.excepted for f in self.all_findings),
+            "unexcepted_findings": sum(not f.excepted for f in self.all_findings),
+            "active_exceptions": sum(e.status == "active" for e in self.exceptions),
+            "expired_exceptions": sum(e.status == "expired" for e in self.exceptions),
+            "unmatched_exceptions": sum(not e.matched_findings for e in self.exceptions),
             "by_assessment": assessments,
             "security_failed_checks": sum(r.security_failed for r in self.all_results),
             "security_findings": len(security_findings),

@@ -25,12 +25,27 @@ def compare_reports(before: AuditReport, after: AuditReport) -> dict[str, Any]:
     completed = {
         (r.check_id, r.target) for r in after.all_results if r.status == CheckStatus.COMPLETED
     }
+    old_policies = {h.host_id: (h.profile, h.effective_thresholds) for h in before.host_results}
+    changed_hosts = {
+        h.host_id
+        for h in after.host_results
+        if h.host_id in old_policies
+        and old_policies[h.host_id] != (h.profile, h.effective_thresholds)
+    }
+    completed = {
+        (check, target)
+        for check, target in completed
+        if check.startswith("network.") or target not in changed_hosts
+    }
     missing = old.keys() - new.keys()
     result = {
         "new": sorted(new.keys() - old.keys()),
         "persistent": sorted(old.keys() & new.keys()),
         "resolved": sorted(key for key in missing if sources[key] in completed),
         "not_comparable": sorted(key for key in missing if sources[key] not in completed),
+        "exception_changed": sorted(
+            key for key in old.keys() & new.keys() if old[key].exceptions != new[key].exceptions
+        ),
         "severity_changed": sorted(
             key for key in old.keys() & new.keys() if old[key].severity != new[key].severity
         ),

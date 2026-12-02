@@ -1,6 +1,6 @@
 # InfraAudit — Manual técnico
 
-**Versión 1.0.0** · Auditorías read-only de infraestructura Linux, Docker y red
+**Versión 1.2.0 beta** · Auditorías read-only de infraestructura Linux, Docker y red
 
 ---
 
@@ -124,8 +124,8 @@ Filtros:
 
 ## 11. Limitaciones conocidas
 
-- Checks DNS CNAME/MX/TXT requieren `dig` en el PATH del auditor
-- Uso de CPU vía `/proc/stat` es una aproximación de un snapshot
+- DNS A/AAAA/CNAME/MX/TXT usa dnspython; no valida DNSSEC
+- CPU usa dos muestras de `/proc/stat`; el resultado corresponde a ese intervalo
 - No reemplaza un vulnerability scanner ni un CSPM cloud
 - Ver [review.md](review.md) para la evaluación y límites de la beta
 
@@ -175,3 +175,10 @@ infraaudit diff previous.json current.json
 Los filtros --host/--tag se aplican a destinos SSH y excluyen servicios de red
 independientes. CTRL+C guarda evidencia parcial y devuelve130. --incomplete allow
 acepta cobertura parcial explícitamente; nunca convierte una cancelación en éxito.
+
+## 17. Perfiles y excepciones — versión 1.2.0
+
+Ver la [documentación consolidada de mejoras 16 y 17](MEJORAS-16-17-PERFILES-Y-EXCEPCIONES.md)
+para asignación por host/etiqueta, precedencia de umbrales, excepciones exactas con
+vencimiento y comportamiento de reportes y códigos de salida. El esquema JSON
+es 3.1; se mantiene la lectura de reportes anteriores.

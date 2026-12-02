@@ -1,0 +1,45 @@
+# Solo datos de demostración. No ejecutar sin sustituir y autorizar destinos.
+name: profiles-demo
+profiles:
+  web:
+    description: Recursos y sincronización de servidores web
+    checks: [linux.cpu, linux.memory, linux.filesystems, linux.ntp]
+    thresholds:
+      cpu_warn_percent: 70
+      cpu_crit_percent: 90
+  database:
+    description: Memoria y almacenamiento de bases de datos
+    checks: [linux.memory, linux.filesystems, linux.inodes]
+    thresholds:
+      mem_warn_percent: 90
+      mem_crit_percent: 98
+  docker-host:
+    description: Estado y seguridad de hosts Docker
+    checks: [linux.memory, docker.version, docker.containers, docker.security]
+tag_profiles:
+  web: web
+  database: database
+  containers: docker-host
+hosts:
+  - id: web-01
+    address: 203.0.113.10
+    tags: [web]
+    docker: false
+    ssh: {username: audit}
+  - id: db-01
+    address: 203.0.113.11
+    profile: database
+    thresholds: {disk_warn_percent: 75, disk_crit_percent: 85}
+    ssh: {username: audit}
+  - id: docker-01
+    address: 203.0.113.12
+    tags: [containers]
+    ssh: {username: audit}
+exceptions:
+  - id: legacy-agent-root
+    check: docker.security
+    target: docker-01:legacy-agent
+    rule_id: root
+    owner: Operaciones
+    reason: Migración aprobada a imagen sin root; retirar la excepción al completar
+    expires_at: '2026-12-15T18:00:00-03:00'

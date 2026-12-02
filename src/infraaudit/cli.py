@@ -177,7 +177,9 @@ def run_cmd(
         f"errors={summary['connection_errors']} "
         f"coverage={summary['coverage_percent']}% complete={summary['complete']} "
         f"security_failed={summary['security_failed_checks']} "
-        f"inconclusive={summary['inconclusive_checks']}"
+        f"inconclusive={summary['inconclusive_checks']} "
+        f"excepted={summary['excepted_findings']} "
+        f"expired_exceptions={summary['expired_exceptions']}"
     )
     if summary_json:
         typer.echo(json.dumps(summary, ensure_ascii=False))

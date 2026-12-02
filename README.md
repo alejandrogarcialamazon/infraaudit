@@ -16,6 +16,8 @@ Diseñada para consultoría, DevOps y SRE. Los checks incluidos consultan estado
 - Reportes **JSON**, **Markdown** y **HTML**
 - Estados de ejecución y cobertura explícita: completado, no evaluable, error y omitido
 - Separación entre hallazgos de seguridad, problemas operativos y diagnósticos inconclusos
+- Perfiles por host/etiqueta con controles y umbrales específicos
+- Excepciones exactas con responsable, motivo y vencimiento, sin eliminar evidencia
 - Timeouts, logging, validación Pydantic, variables de entorno
 - Empaquetado con `pyproject.toml`, tests (`pytest`), lint (`ruff`), types (`mypy`)
 
@@ -99,7 +101,8 @@ Documentación detallada:
 - [Arquitectura](docs/architecture.md)
 - [Crear nuevos checks](docs/creating-checks.md)
 - [Instalación y ejecución](docs/installation.md)
-- [Manual PDF](docs/InfraAudit.pdf)
+- [Manual técnico vigente](docs/manual.md)
+- [Manual PDF histórico (versión inicial)](docs/InfraAudit.pdf)
 - [Evaluación y límites de la beta](docs/review.md)
 - [Mejora 01: estados y cobertura](docs/MEJORA-01-ESTADOS-Y-COBERTURA.md)
 - [Mejora 02: seguridad e inconclusos](docs/MEJORA-02-SEGURIDAD-E-INCONCLUSOS.md)
@@ -131,6 +134,13 @@ infraaudit diff previous.json current.json
 La instalación reproducible usa `pip install --require-hashes -r requirements-dev.lock`
 y `pip install --no-deps --no-build-isolation -e .`. Ver CHANGELOG.md y los límites
 de plataforma en la mejora15.
+
+## Mejoras 16 y 17 (1.2.0 beta)
+
+[Documentación consolidada: perfiles y excepciones temporales](docs/MEJORAS-16-17-PERFILES-Y-EXCEPCIONES.md).
+Incluye precedencias, ejemplos, vencimientos, códigos de salida y compatibilidad.
+Ver [inventario de demostración](examples/profiles-exceptions.example.yml) y
+[evidencia de validación](docs/VALIDACION-16-17.md).
 
 ## Docker
 

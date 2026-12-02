@@ -72,6 +72,8 @@ class CheckContext:
 
     @property
     def thresholds(self) -> Thresholds:
+        if self.host is not None:
+            return self.inventory.resolve_host_policy(self.host)[1]
         return self.inventory.thresholds
 
 

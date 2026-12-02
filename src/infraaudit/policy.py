@@ -14,7 +14,9 @@ def exit_code(report: AuditReport, fail_on: str = "critical", incomplete: str = 
     if not report.summary()["complete"] and incomplete == "fail":
         return 1
     if threshold is not None and any(
-        f.severity_rank() >= SEVERITY_ORDER[threshold] for f in report.all_findings
+        f.severity_rank() >= SEVERITY_ORDER[threshold]
+        for f in report.all_findings
+        if not f.excepted
     ):
         return 2
     return 0

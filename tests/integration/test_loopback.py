@@ -148,3 +148,68 @@ def test_cli_refused_port_saves_critical_operational_result(tmp_path: Path) -> N
         assert data["summary"]["security_findings"] == 0
         assert data["network_results"][0]["assessment"] == "failed"
         assert output.with_suffix(".html").is_file()
+
+
+@pytest.mark.parametrize(
+    "expires_at,expected",
+    [
+        ("2099-01-01T00:00:00Z", 0),
+        ("2000-01-01T00:00:00Z", 2),
+    ],
+)
+def test_cli_http_exception_full_flow(server, monkeypatch, tmp_path, expires_at, expected):
+    import yaml
+
+    from infraaudit.models import AuditReport, Finding
+
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    identity = Finding(
+        check="network.http", target="api", kind="operational", severity="HIGH", message="identity"
+    ).finding_id
+    inventory = tmp_path / "inventory.yml"
+    inventory.write_text(
+        yaml.safe_dump(
+            {
+                "http_services": [
+                    {"id": "api", "url": f"http://127.0.0.1:{server.server_address[1]}/down"}
+                ],
+                "exceptions": [
+                    {
+                        "id": "temporary",
+                        "check": "network.http",
+                        "target": "api",
+                        "finding_id": identity,
+                        "owner": "Operations",
+                        "reason": "Maintenance window",
+                        "expires_at": expires_at,
+                    }
+                ],
+            }
+        )
+    )
+    output = tmp_path / "result.json"
+    result = CliRunner().invoke(
+        app,
+        [
+            "run",
+            str(inventory),
+            "-o",
+            str(output),
+            "-f",
+            "html",
+            "--fail-on",
+            "high",
+            "--summary-json",
+        ],
+    )
+    assert result.exit_code == expected, result.output
+    report = AuditReport.model_validate_json(output.read_text())
+    assert report.summary()["complete"]
+    finding = report.all_findings[0]
+    assert finding.severity.value == "HIGH"
+    assert finding.evidence["status_code"] == 500
+    assert finding.excepted == (expected == 0)
+    assert "Maintenance window" in output.with_suffix(".html").read_text()
+    regenerated = CliRunner().invoke(app, ["report", str(output), "--format", "markdown"])
+    assert regenerated.exit_code == 0, regenerated.output
+    assert "temporary:" in regenerated.stdout

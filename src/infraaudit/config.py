@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -75,6 +76,8 @@ class HostConfig(ConfigModel):
     max_output_bytes: int = Field(default=4194304, ge=1024, le=67108864)
     docker: bool = True
     skip_checks: list[str] = Field(default_factory=list)
+    profile: str | None = Field(default=None, min_length=1)
+    thresholds: dict[str, float] = Field(default_factory=dict)
 
 
 class HttpService(ConfigModel):
@@ -176,6 +179,35 @@ class Thresholds(ConfigModel):
         return self
 
 
+class AuditProfile(ConfigModel):
+    """Política parcial para hosts; sin herencia implícita entre perfiles."""
+
+    description: str = ""
+    thresholds: dict[str, float] = Field(default_factory=dict)
+    checks: list[str] | None = Field(default=None, min_length=1)
+
+
+class FindingException(ConfigModel):
+    """Aceptación temporal y exacta de un hallazgo; nunca omite el check."""
+
+    id: str = Field(min_length=1)
+    check: str = Field(min_length=1)
+    target: str = Field(min_length=1)
+    rule_id: str | None = Field(default=None, min_length=1)
+    finding_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{24}$")
+    owner: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    expires_at: datetime
+
+    @model_validator(mode="after")
+    def exact_selector(self) -> FindingException:
+        if (self.rule_id is None) == (self.finding_id is None):
+            raise ValueError("Indicar exactamente uno de rule_id o finding_id")
+        if self.expires_at.utcoffset() is None:
+            raise ValueError("expires_at requiere fecha, hora y zona horaria")
+        return self
+
+
 class Inventory(ConfigModel):
     """Inventario completo de auditoría."""
 
@@ -187,6 +219,9 @@ class Inventory(ConfigModel):
     dns_records: list[DnsRecord] = Field(default_factory=list)
     thresholds: Thresholds = Field(default_factory=Thresholds)
     default_timeout: int = Field(default=30, ge=1, le=600)
+    profiles: dict[str, AuditProfile] = Field(default_factory=dict)
+    tag_profiles: dict[str, str] = Field(default_factory=dict)
+    exceptions: list[FindingException] = Field(default_factory=list)
 
     @field_validator("hosts")
     @classmethod
@@ -208,7 +243,52 @@ class Inventory(ConfigModel):
         for host in self.hosts:
             if any(check not in valid for check in host.skip_checks):
                 raise ValueError("skip_checks contiene un check desconocido")
+        host_checks = {
+            c.check_id for c in build_default_registry().all() if c.category.value != "network"
+        }
+        for name, profile in self.profiles.items():
+            if not name.strip():
+                raise ValueError("Nombre de perfil vacío")
+            if profile.checks is not None and set(profile.checks) - host_checks:
+                raise ValueError("El perfil requiere checks conocidos de host")
+            self._merge_thresholds(profile.thresholds)
+        if any(
+            not tag.strip() or name not in self.profiles for tag, name in self.tag_profiles.items()
+        ):
+            raise ValueError("Asignación de etiqueta/perfil inválida")
+        for host in self.hosts:
+            self.resolve_host_policy(host)
+        ids = [item.id for item in self.exceptions]
+        selectors = [(e.check, e.target, e.rule_id, e.finding_id) for e in self.exceptions]
+        if len(ids) != len(set(ids)) or len(selectors) != len(set(selectors)):
+            raise ValueError("Excepciones duplicadas")
+        if any(e.check not in valid for e in self.exceptions):
+            raise ValueError("Excepción con check desconocido")
         return self
+
+    def _merge_thresholds(self, *overrides: dict[str, float]) -> Thresholds:
+        values = self.thresholds.model_dump()
+        for override in overrides:
+            if override.keys() - Thresholds.model_fields.keys():
+                raise ValueError("Umbral desconocido")
+            values.update(override)
+        return Thresholds.model_validate(values)
+
+    def resolve_host_policy(
+        self, host: HostConfig
+    ) -> tuple[str | None, Thresholds, list[str] | None]:
+        """Host explícito > etiqueta única; umbrales globales < perfil < host."""
+        name = host.profile
+        if name is None:
+            names = {self.tag_profiles[tag] for tag in host.tags if tag in self.tag_profiles}
+            if len(names) > 1:
+                raise ValueError("Etiquetas con perfiles ambiguos: asignar profile al host")
+            name = next(iter(names), None)
+        if name is not None and name not in self.profiles:
+            raise ValueError("Perfil desconocido")
+        profile = self.profiles[name] if name is not None else None
+        thresholds = self._merge_thresholds(profile.thresholds if profile else {}, host.thresholds)
+        return name, thresholds, profile.checks if profile else None
 
     def secret_values(self) -> list[str]:
         from urllib.parse import parse_qsl, urlsplit

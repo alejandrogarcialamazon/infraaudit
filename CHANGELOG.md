@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 2026-12-01 (beta)
+
+- Mejora 16: perfiles por host o etiqueta, controles seleccionados y umbrales parciales.
+- Resolución determinista, validación previa y políticas efectivas en reportes.
+- Mejora 17: excepciones exactas con responsable, motivo y vencimiento con zona horaria.
+- Evidencia y severidad conservadas; excepciones vigentes afectan solo el filtro de severidad.
+- Esquema 3.1, resumen de excepciones y anotaciones JSON/Markdown/HTML.
+- Diff distingue cambios de excepción y evita falsas resoluciones al cambiar políticas.
+- Documentación consolidada y pruebas unitarias e integraciones HTTP/SSH en loopback.
+
 ## 1.1.0 — 2026-11-16 (beta)
 
 - CPU por delta; evaluación conservadora de sincronización NTP.

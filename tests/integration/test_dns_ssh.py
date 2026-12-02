@@ -181,3 +181,48 @@ def test_real_ssh_docker_protocol_and_selective_inspect(ssh_server):
     inspect = next(command for command in commands if command.startswith("docker inspect"))
     assert ".Config.Env" not in inspect and "{{json .}}" not in inspect
     assert ".State.Health.Status" in inspect
+
+
+@pytest.mark.parametrize(
+    "expires_at,expected",
+    [
+        ("2099-01-01T00:00:00Z", 0),
+        ("2000-01-01T00:00:00Z", 2),
+    ],
+)
+def test_real_ssh_profile_and_scoped_security_exception(ssh_server, expires_at, expected):
+    from infraaudit.config import AuditProfile, FindingException
+    from infraaudit.policy import exit_code
+
+    host, commands = ssh_server
+    host.tags = ["containers"]
+    inventory = Inventory(
+        hosts=[host],
+        profiles={
+            "docker-host": AuditProfile(
+                checks=["docker.security"], thresholds={"mem_warn_percent": 75}
+            )
+        },
+        tag_profiles={"containers": "docker-host"},
+        exceptions=[
+            FindingException(
+                id="approved-privileged",
+                check="docker.security",
+                target="integration:probe",
+                rule_id="privileged",
+                owner="Operations",
+                reason="Isolated test workload",
+                expires_at=expires_at,
+            )
+        ],
+    )
+    report = AuditEngine(inventory, categories=[CheckCategory.DOCKER], workers=2).run()
+    assert report.summary()["complete"]
+    assert report.host_results[0].profile == "docker-host"
+    assert report.host_results[0].effective_thresholds["mem_warn_percent"] == 75
+    assert exit_code(report, "high") == expected
+    finding = next(f for f in report.all_findings if f.rule_id == "privileged")
+    assert finding.excepted == (expected == 0)
+    assert report.summary()["security_failed_checks"] == 1
+    assert all(not c.startswith("docker version") for c in commands)
+    assert any(r.status.value == "skipped" for r in report.all_results)

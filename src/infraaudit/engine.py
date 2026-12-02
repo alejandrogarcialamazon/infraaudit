@@ -15,7 +15,8 @@ from typing import Any
 from infraaudit import __version__
 from infraaudit.checks.base import CheckContext
 from infraaudit.checks.registry import CheckRegistry, build_default_registry
-from infraaudit.config import Inventory, load_inventory
+from infraaudit.config import HostConfig, Inventory, load_inventory
+from infraaudit.exceptions import apply_exceptions
 from infraaudit.models import AuditReport, CheckCategory, CheckResult, CheckStatus, HostResult
 from infraaudit.security import redact, secret_scope
 from infraaudit.ssh import SSHClient, SSHError
@@ -105,6 +106,10 @@ class AuditEngine:
             for item in items
         ]
 
+    def _profile_excludes(self, host: HostConfig, check_id: str) -> bool:
+        checks = self.inventory.resolve_host_policy(host)[2]
+        return checks is not None and check_id not in checks
+
     def plan(self) -> list[dict[str, str]]:
         result = []
         for host in self.hosts:
@@ -112,13 +117,19 @@ class AuditEngine:
                 if check.category == CheckCategory.NETWORK or not self._selected(check.check_id):
                     continue
                 reason = (
-                    "skip_checks"
+                    "profile"
+                    if self._profile_excludes(host, check.check_id)
+                    else "skip_checks"
                     if check.check_id in host.skip_checks
                     else "docker_disabled"
                     if check.requires_docker and not host.docker
                     else ""
                 )
-                result.append({"target": host.id, "check": check.check_id, "skip": reason})
+                entry = {"target": host.id, "check": check.check_id, "skip": reason}
+                profile = self.inventory.resolve_host_policy(host)[0]
+                if profile is not None:
+                    entry["profile"] = profile
+                result.append(entry)
         for check_name, item, _ in self._network_targets():
             result.append({"target": item.id, "check": check_name, "skip": ""})
         return result
@@ -189,11 +200,15 @@ class AuditEngine:
         report.host_results = [values[("host", i)] for i in range(len(hosts))]
         report.network_results = [values[("network", i)] for i in range(len(network))]
         report.finished_at = datetime.now(UTC)
+        apply_exceptions(report, self.inventory.exceptions, report.finished_at)
         return report
 
     def _run_host(self, host_id: str) -> HostResult:
         host = next(h for h in self.inventory.hosts if h.id == host_id)
+        profile, thresholds, _ = self.inventory.resolve_host_policy(host)
         host_result = HostResult(
+            profile=profile,
+            effective_thresholds=thresholds.model_dump(),
             host_id=host.id,
             hostname=host.id,
             address=host.address,
@@ -209,7 +224,9 @@ class AuditEngine:
             if self.check_ids and check.check_id not in self.check_ids:
                 continue
             reason = None
-            if check.check_id in host.skip_checks:
+            if self._profile_excludes(host, check.check_id):
+                reason = "Omitido por perfil de auditoría"
+            elif check.check_id in host.skip_checks:
                 reason = "Omitido por skip_checks"
             elif check.requires_docker and not host.docker:
                 reason = "Docker deshabilitado en el inventario"
