@@ -88,7 +88,9 @@ jobs:
           pip install --require-hashes -r requirements-dev.lock
           pip install --no-deps --no-build-isolation -e .
       - name: Audit real isolated daemon
-        run: pytest --run-docker -m docker -s
+        run: |
+          pytest --run-docker -m docker -s --junitxml=out/docker-results.xml
+          python scripts/check_docker_results.py out/docker-results.xml
 
 
   docker-rootless:
@@ -122,7 +124,9 @@ jobs:
           pip install --require-hashes -r requirements-dev.lock
           pip install --no-deps --no-build-isolation -e .
       - name: Audit real rootless daemon
-        run: pytest --run-docker -m docker -s
+        run: |
+          pytest --run-docker -m docker -s --junitxml=out/docker-results.xml
+          python scripts/check_docker_results.py out/docker-results.xml
       - name: Cleanup ephemeral daemon
         if: always()
         run: |

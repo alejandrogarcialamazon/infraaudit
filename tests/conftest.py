@@ -102,7 +102,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip = pytest.mark.skip(reason="Requiere --run-integration y sockets loopback")
     docker_skip = pytest.mark.skip(reason="Requiere --run-docker y daemon Docker desechable")
     for item in items:
-        if "integration" in item.keywords and not config.getoption("--run-integration"):
+        if item.get_closest_marker("integration") and not config.getoption("--run-integration"):
             item.add_marker(skip)
-        if "docker" in item.keywords and not config.getoption("--run-docker"):
+        if item.get_closest_marker("docker") and not config.getoption("--run-docker"):
             item.add_marker(docker_skip)

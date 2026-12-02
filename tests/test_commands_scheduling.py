@@ -347,3 +347,15 @@ def test_schedule_cli_generates_only_passive_units(tmp_path):
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["activated"] is False
     assert not (tmp_path / "state").exists()
+
+
+def test_docker_marker_not_skipped_because_of_parent_directory():
+    from tests.conftest import pytest_collection_modifyitems
+
+    config, item = MagicMock(), MagicMock()
+    config.getoption.side_effect = lambda name: name == "--run-docker"
+    # La carpeta integration también aparece en keywords: no equivale a un marker.
+    item.keywords = {"integration": True, "docker": True}
+    item.get_closest_marker.side_effect = lambda name: object() if name == "docker" else None
+    pytest_collection_modifyitems(config, [item])
+    item.add_marker.assert_not_called()
