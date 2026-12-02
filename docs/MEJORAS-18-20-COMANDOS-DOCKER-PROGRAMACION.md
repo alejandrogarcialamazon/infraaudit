@@ -1,6 +1,6 @@
 # Mejoras 18, 19 y 20 — comandos, Docker real y programación
 
-Versión **1.3.0 beta** · 01/12/2026. El esquema de reportes permanece en **3.1**.
+Versión **1.3.0 beta** · 02/12/2026. El esquema de reportes permanece en **3.1**.
 Este documento consolida alcance, configuración, operación, compatibilidad y
 límites de las tres mejoras. Las auditorías continúan siendo de diagnóstico;
 no se añaden remediaciones de infraestructura.
@@ -96,7 +96,8 @@ pytest --run-docker -m docker -s
 ```
 
 El flag `--run-docker` y la confirmación del entorno son necesarios. Sin el flag,
-los tres tests se omiten. No ejecutar contra Docker de producción. El workflow
+los tres tests se omiten. En CI un control JUnit exige los tres resultados
+aprobados y rechaza omisiones o una selección incompleta. No ejecutar contra Docker de producción. El workflow
 usa daemons Docker-in-Docker en runners efímeros; el endpoint sin TLS se limita
 al entorno de prueba y no debe copiarse como configuración de producción.
 El job rootless prepara namespaces no privilegiados en su runner efímero antes

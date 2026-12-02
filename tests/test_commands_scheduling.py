@@ -359,3 +359,33 @@ def test_docker_marker_not_skipped_because_of_parent_directory():
     item.get_closest_marker.side_effect = lambda name: object() if name == "docker" else None
     pytest_collection_modifyitems(config, [item])
     item.add_marker.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error,expected",
+    [
+        (
+            "failed to connect to the docker API: dial unix /tmp/missing.sock: connect: "
+            "no such file or directory",
+            "daemon_unavailable",
+        ),
+        (
+            "error during connect: dial unix /tmp/docker.sock: connect: connection refused",
+            "daemon_unavailable",
+        ),
+        ("dial unix /tmp/docker.sock: connect: permission denied", "permission_denied"),
+        ("template parsing error: no such file or directory", "command_inconclusive"),
+    ],
+)
+def test_docker_cli_transport_errors_classified_without_false_security(error, expected):
+    from infraaudit.checks.docker.containers import DockerVersionCheck
+    from infraaudit.ssh import CommandResult
+
+    host = HostConfig(id="test", address="localhost", ssh=SSHAuth(username="test"))
+    remote = MagicMock()
+    remote.run.return_value = CommandResult(COMMANDS["docker.version"], 1, "", error)
+    result = DockerVersionCheck().run(
+        CheckContext(Inventory(hosts=[host]), host=host, ssh=remote, target=host.id)
+    )
+    assert result.diagnostic_evidence["docker_status"] == expected
+    assert not result.findings and not result.security_failed

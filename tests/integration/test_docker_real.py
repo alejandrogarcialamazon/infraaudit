@@ -159,7 +159,9 @@ def test_real_cli_daemon_unavailable(tmp_path):
         CheckContext(Inventory(hosts=[host]), host=host, ssh=LocalDocker(env), target=host.id)
     )
     assert result.status == CheckStatus.NOT_EVALUATED
-    assert result.diagnostic_evidence["docker_status"] == "daemon_unavailable"
+    assert result.diagnostic_evidence["docker_status"] == "daemon_unavailable", (
+        result.diagnostic_evidence
+    )
     assert not result.findings and not result.security_failed
 
 
@@ -177,5 +179,7 @@ def test_real_cli_socket_permission_denied(tmp_path):
             CheckContext(Inventory(hosts=[host]), host=host, ssh=LocalDocker(env), target=host.id)
         )
     assert result.status == CheckStatus.NOT_EVALUATED
-    assert result.diagnostic_evidence["docker_status"] == "permission_denied"
+    assert result.diagnostic_evidence["docker_status"] == "permission_denied", (
+        result.diagnostic_evidence
+    )
     assert not result.findings and not result.security_failed

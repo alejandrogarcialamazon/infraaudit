@@ -1,4 +1,4 @@
-# Evaluación vigente de InfraAudit — 01/12/2026
+# Evaluación vigente de InfraAudit — 02/12/2026
 
 Versión 1.3.0 beta. La arquitectura separa configuración, transporte, checks,
 motor y reportes. Las mejoras05 a15 del informe original están implementadas;

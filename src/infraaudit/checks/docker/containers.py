@@ -26,7 +26,14 @@ def _docker_command(ctx: CheckContext, command: str, *, allow_empty: bool = Fals
                 else "permission_denied"
                 if "permission denied" in error
                 else "daemon_unavailable"
-                if "cannot connect" in error or "is the docker daemon" in error
+                if (
+                    "cannot connect" in error
+                    or "is the docker daemon" in error
+                    or (
+                        "dial unix" in error
+                        and ("no such file or directory" in error or "connection refused" in error)
+                    )
+                )
                 else "command_inconclusive"
             )
             raise CheckNotEvaluableError(

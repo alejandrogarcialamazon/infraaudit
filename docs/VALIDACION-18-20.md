@@ -1,16 +1,17 @@
 # Validación de mejoras 18, 19 y 20
 
-Fecha: 01/12/2026. Versión 1.3.0 beta. Linux, CPython 3.14.4.
+Fecha: 02/12/2026. Versión 1.3.0 beta. Linux, CPython 3.14.4.
 
 ## Verificación local
 
 - Ruff: sin errores en src y tests.
 - Mypy: sin errores en 31 archivos de código.
-- `pytest --run-integration`: **371 passed, 3 skipped**.
-- Se mantienen las 290 pruebas previas y se incorporan 79 unitarias y dos
+- `pytest --run-integration`: **376 passed, 3 skipped**.
+- Se mantienen las 290 pruebas previas y se incorporan 84 unitarias y dos
   integraciones HTTP del programador.
 - Las tres omisiones son los tests Docker que requieren `--run-docker`: este
   equipo no tiene Docker instalado. Su ejecución real corresponde a la matriz CI.
+- Wheel instalado y probado en un venv limpio: CLI y generación de unidades pasivas correctas.
 - Build sdist/wheel 1.3.0 correcto con `python -m build --no-isolation`.
 - Las unidades generadas se validan con `systemd-analyze verify --user`, incluyendo
   rutas con espacios, comillas y caracteres que systemd podría expandir.
@@ -22,7 +23,9 @@ Fecha: 01/12/2026. Versión 1.3.0 beta. Linux, CPython 3.14.4.
 El workflow `.github/workflows/ci.yml` añade tres variantes independientes de
 Docker-in-Docker: 27.5.1, 28.0.4 y 28.0.4 rootless. Cada una ejecuta los tres tests
 con `pytest --run-docker -m docker -s`. Los logs imprimen versión y modo del daemon
-para dejar evidencia del entorno. El resultado definitivo se verificará al
+para dejar evidencia del entorno. CI exige además un reporte JUnit con exactamente
+los tres tests aprobados, sin omisiones, mediante `scripts/check_docker_results.py`.
+El resultado definitivo se verificará al
 publicar esta entrega; este documento distingue la evidencia local ya obtenida
 de la verificación remota.
 
